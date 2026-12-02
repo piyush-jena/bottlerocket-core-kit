@@ -6,9 +6,10 @@
 // library calls based on the given flags, etc.)  The library modules contain the code for talking
 // to the API, which is intended to be reusable by other crates.
 
+#[cfg(feature = "exec")]
+use apiclient::exec;
 use apiclient::{
-    apply, ephemeral_storage, exec, get, lockdown, network, reboot, report, set, update,
-    SettingsInput,
+    apply, ephemeral_storage, get, lockdown, network, reboot, report, set, update, SettingsInput,
 };
 use log::{info, log_enabled, trace, warn};
 use model::ephemeral_storage::{Filesystem, Preference};
@@ -18,6 +19,7 @@ use simplelog::{
 };
 use snafu::ResultExt;
 use std::env;
+#[cfg(feature = "exec")]
 use std::ffi::OsString;
 use std::iter::Peekable;
 use std::process;
@@ -47,6 +49,7 @@ impl Default for Args {
 #[derive(Debug, PartialEq)]
 enum Subcommand {
     Apply(ApplyArgs),
+    #[cfg(feature = "exec")]
     Exec(ExecArgs),
     Get(GetArgs),
     Lockdown(LockdownArgs),
@@ -66,6 +69,7 @@ struct ApplyArgs {
 }
 
 /// Stores user-supplied arguments for the 'exec' subcommand.
+#[cfg(feature = "exec")]
 #[derive(Debug, PartialEq)]
 struct ExecArgs {
     command: Vec<OsString>,
@@ -201,6 +205,23 @@ struct NetworkConfigureArgs {
 
 /// Informs the user about proper usage of the program and exits.
 fn usage() -> ! {
+    #[cfg(feature = "exec")]
+    const EXEC_COMMAND: &str =
+        "            exec                       Execute a command in a host container.\n";
+    #[cfg(not(feature = "exec"))]
+    const EXEC_COMMAND: &str = "";
+    #[cfg(feature = "exec")]
+    const EXEC_OPTIONS: &str = r"
+        exec options:
+            -t, --tty                  Force the server to run the program in a pseudoterminal.
+            -T, --no-tty               Force the server not to run the program in a pseudoterminal.
+
+            TARGET                     Required; the name of the container in which to run the command.
+            COMMAND                    Required; the command to run.
+            [ ARG ...]                 Any desired arguments to the command.
+";
+    #[cfg(not(feature = "exec"))]
+    const EXEC_OPTIONS: &str = "";
     let msg = &format!(
         r#"Usage: apiclient [SUBCOMMAND] [OPTION]...
 
@@ -224,8 +245,7 @@ fn usage() -> ! {
             update cancel              Deactivates an applied update.
             lockdown                   Locks down the host.
             reboot                     Reboots the host.
-            exec                       Execute a command in a host container.
-            report cis                 Retrieve a Bottlerocket CIS benchmark compliance report.
+{EXEC_COMMAND}            report cis                 Retrieve a Bottlerocket CIS benchmark compliance report.
             report cis-k8s             Retrieve a Kubernetes CIS benchmark compliance report.
             report fips                Retrieve a FIPS Security Policy compliance report.
             ephemeral-storage init     Initialize ephemeral storage
@@ -291,15 +311,7 @@ fn usage() -> ! {
 
         update cancel options:
             None.
-
-        exec options:
-            -t, --tty                  Force the server to run the program in a pseudoterminal.
-            -T, --no-tty               Force the server not to run the program in a pseudoterminal.
-
-            TARGET                     Required; the name of the container in which to run the command.
-            COMMAND                    Required; the command to run.
-            [ ARG ...]                 Any desired arguments to the command.
-
+{EXEC_OPTIONS}
         report cis options:
             -f, --format               Format of the CIS report (text or json). Default format is text.
             -l, --level                CIS compliance level to report on (1 or 2). Default is 1.
@@ -368,15 +380,13 @@ fn parse_args(args: impl Iterator<Item = String>) -> (Args, Subcommand) {
                 if subcommand.is_none() {
                     usage_msg("'--' separator requires a subcommand to be specified first");
                 }
-                // Only do special handling for exec subcommand
+                #[cfg(feature = "exec")]
                 if subcommand.as_deref() == Some("exec") {
                     // For exec, collect all remaining args and stop processing
                     subcommand_args.extend(iter);
                     break;
-                } else {
-                    // For other subcommands, treat -- as a regular argument
-                    subcommand_args.push(arg);
                 }
+                subcommand_args.push(arg);
             }
 
             "-h" | "--help" => usage(),
@@ -399,8 +409,10 @@ fn parse_args(args: impl Iterator<Item = String>) -> (Args, Subcommand) {
             }
 
             // Subcommands
-            "raw" | "apply" | "exec" | "get" | "lockdown" | "network" | "reboot" | "report"
-            | "set" | "update" | "ephemeral-storage"
+            #[cfg(feature = "exec")]
+            "exec" if subcommand.is_none() => subcommand = Some(arg),
+            "raw" | "apply" | "get" | "lockdown" | "network" | "reboot" | "report" | "set"
+            | "update" | "ephemeral-storage"
                 if subcommand.is_none() && !arg.starts_with('-') =>
             {
                 subcommand = Some(arg)
@@ -415,6 +427,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> (Args, Subcommand) {
         // Default subcommand is 'raw'
         None | Some("raw") => (global_args, parse_raw_args(subcommand_args)),
         Some("apply") => (global_args, parse_apply_args(subcommand_args)),
+        #[cfg(feature = "exec")]
         Some("exec") => (global_args, parse_exec_args(subcommand_args)),
         Some("get") => (global_args, parse_get_args(subcommand_args)),
         Some("lockdown") => (global_args, parse_lockdown_args(subcommand_args)),
@@ -494,6 +507,7 @@ fn parse_apply_args(args: Vec<String>) -> Subcommand {
 }
 
 /// Parses arguments for the 'exec' subcommand.
+#[cfg(feature = "exec")]
 fn parse_exec_args(args: Vec<String>) -> Subcommand {
     let mut command = vec![];
     let mut target = None;
@@ -1099,6 +1113,7 @@ async fn run() -> Result<()> {
                 .context(error::ApplySnafu)?;
         }
 
+        #[cfg(feature = "exec")]
         Subcommand::Exec(exec) => {
             exec::exec(&args.socket_path, exec.command, exec.target, exec.tty)
                 .await
@@ -1323,8 +1338,10 @@ async fn main() {
 }
 
 mod error {
+    #[cfg(feature = "exec")]
+    use apiclient::exec;
     use apiclient::{
-        apply, ephemeral_storage, exec, get, lockdown, network, reboot, report, set, update,
+        apply, ephemeral_storage, get, lockdown, network, reboot, report, set, update,
     };
     use snafu::Snafu;
 
@@ -1334,6 +1351,7 @@ mod error {
         #[snafu(display("Failed to apply settings: {}", source))]
         Apply { source: apply::Error },
 
+        #[cfg(feature = "exec")]
         #[snafu(display("Failed to exec: {}", source))]
         Exec { source: exec::Error },
 
@@ -1409,6 +1427,7 @@ mod tests {
     }
 
     // Helper macro for creating exec subcommand
+    #[cfg(feature = "exec")]
     macro_rules! exec_cmd {
         // For Exec subcommand with target, command args, and tty option
         ($target:expr, [$($arg:expr),*], $tty:expr) => {
@@ -1425,6 +1444,7 @@ mod tests {
         parse_args(args.into_iter())
     }
 
+    #[cfg(feature = "exec")]
     #[test_case("apiclient exec admin -- sheltie df -h",
         global_args!(LevelFilter::Info),
         exec_cmd!("admin", ["sheltie", "df", "-h"], None);
@@ -1459,6 +1479,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "exec")]
     #[test_case("apiclient -v exec admin -- sheltie df -h",
         global_args!(LevelFilter::Debug),
         exec_cmd!("admin", ["sheltie", "df", "-h"], None);

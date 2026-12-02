@@ -17,6 +17,7 @@ use apiserver::serve;
 const DEFAULT_BIND_PATH: &str = "/run/api.sock";
 /// By default, when the user requests that we run a process via /exec, we run the process through
 /// this containerd socket.
+#[cfg(feature = "exec")]
 const DEFAULT_EXEC_SOCKET: &str = "/run/host-containerd/containerd.sock";
 
 type Result<T> = std::result::Result<T, error::Error>;
@@ -44,23 +45,31 @@ struct Args {
     log_level: LevelFilter,
     socket_gid: Option<Gid>,
     socket_path: String,
+    #[cfg(feature = "exec")]
     exec_socket_path: String,
 }
 
 /// Informs the user about proper usage of the program and exits.
 fn usage() -> ! {
     let program_name = env::args().next().unwrap_or_else(|| "program".to_string());
+    #[cfg(feature = "exec")]
+    const EXEC_OPTION: &str = "            [ --exec-socket-path PATH ]\n";
+    #[cfg(not(feature = "exec"))]
+    const EXEC_OPTION: &str = "";
+    #[cfg(feature = "exec")]
+    let exec_default =
+        format!("\n    --exec-socket-path (for apiclient exec) defaults to {DEFAULT_EXEC_SOCKET}");
+    #[cfg(not(feature = "exec"))]
+    let exec_default = "";
     eprintln!(
         r"Usage: {program_name}
             --datastore-path PATH
             [ --socket-path PATH ]
             [ --socket-gid GROUP_ID ]
-            [ --exec-socket-path PATH ]
-            [ --no-color ]
+{EXEC_OPTION}            [ --no-color ]
             [ --log-level trace|debug|info|warn|error ]
 
-    --socket-path defaults to {DEFAULT_BIND_PATH}
-    --exec-socket-path (for apiclient exec) defaults to {DEFAULT_EXEC_SOCKET}"
+    --socket-path defaults to {DEFAULT_BIND_PATH}{exec_default}"
     );
     process::exit(2);
 }
@@ -77,6 +86,7 @@ fn parse_args(args: env::Args) -> Args {
     let mut log_level = None;
     let mut socket_gid = None;
     let mut socket_path = None;
+    #[cfg(feature = "exec")]
     let mut exec_socket_path = None;
 
     let mut iter = args.skip(1);
@@ -118,6 +128,7 @@ fn parse_args(args: env::Args) -> Args {
                 socket_gid = Some(Gid::from_raw(gid));
             }
 
+            #[cfg(feature = "exec")]
             "--exec-socket-path" => {
                 exec_socket_path =
                     Some(iter.next().unwrap_or_else(|| {
@@ -134,6 +145,7 @@ fn parse_args(args: env::Args) -> Args {
         datastore_path: datastore_path.unwrap_or_else(|| usage()),
         log_level: log_level.unwrap_or(LevelFilter::Info),
         socket_path: socket_path.unwrap_or_else(|| DEFAULT_BIND_PATH.to_string()),
+        #[cfg(feature = "exec")]
         exec_socket_path: exec_socket_path.unwrap_or_else(|| DEFAULT_EXEC_SOCKET.to_string()),
     }
 }
@@ -165,6 +177,7 @@ async fn run() -> Result<()> {
         &args.datastore_path,
         threads,
         args.socket_gid,
+        #[cfg(feature = "exec")]
         args.exec_socket_path,
     )
     .await

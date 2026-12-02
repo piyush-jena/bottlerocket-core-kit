@@ -187,18 +187,22 @@ pub enum Error {
     #[snafu(display("Unable to start lockdown helper '{}': {}", program, source))]
     LockdownExec { source: io::Error, program: String },
 
+    #[cfg(feature = "exec")]
     #[snafu(display("The datastore is locked down; 'exec' is unavailable"))]
     LockdownActive,
 
+    #[cfg(feature = "exec")]
     #[snafu(display("Unable to start lockdown-state helper '{}': {}", program, source))]
     LockdownStateExec {
         source: io::Error,
         program: &'static str,
     },
 
+    #[cfg(feature = "exec")]
     #[snafu(display("Unable to determine datastore lockdown state: {}", detail))]
     LockdownStateUnknown { detail: String },
 
+    #[cfg(feature = "exec")]
     #[snafu(display("Unable to load image features: {}", message))]
     LockdownStateImageFeatures { message: String },
 

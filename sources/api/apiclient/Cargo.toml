@@ -10,7 +10,8 @@ build = "build.rs"
 exclude = ["README.md"]
 
 [features]
-default = ["tls"]
+default = ["tls", "exec"]
+exec = ["dep:futures-channel", "dep:httparse", "dep:libc", "dep:nix", "dep:retry-read", "dep:signal-hook", "dep:tokio-tungstenite"]
 aws-sdk = ["dep:aws-config", "dep:aws-smithy-types", "dep:aws-sdk-s3", "dep:aws-sdk-secretsmanager", "dep:aws-sdk-ssm", "dep:aws-smithy-checksums"]
 tls = ["aws-sdk", "dep:rustls", "dep:aws-lc-rs", "reqwest/rustls-tls-native-roots-no-provider"]
 fips = ["tls", "aws-lc-rs/fips", "rustls/fips"]
@@ -29,28 +30,28 @@ constants.workspace = true
 datastore.workspace = true
 futures.workspace = true
 futures-util.workspace = true
-futures-channel.workspace = true
+futures-channel = { workspace = true, optional = true }
 http.workspace = true
-httparse.workspace = true
+httparse = { workspace = true, optional = true }
 # apiclient exec requires an older version of hyper
 hyper = { version = "0.14", features = ["client", "http1", "http2", "tcp"] }
 hyper-unix-connector.workspace = true
-libc.workspace = true
+libc = { workspace = true, optional = true }
 log.workspace = true
 models.workspace = true
-nix.workspace = true
+nix = { workspace = true, optional = true }
 olpc-cjson.workspace = true
 rand = { workspace = true, features = ["default"] }
 reqwest.workspace = true
-retry-read.workspace = true
+retry-read = { workspace = true, optional = true }
 rustls = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-signal-hook.workspace = true
+signal-hook = { workspace = true, optional = true }
 simplelog.workspace = true
 snafu = { workspace = true, features = ["futures"] }
 tokio = { workspace = true, features = ["fs", "io-std", "io-util", "macros", "rt-multi-thread", "time"] }
-tokio-tungstenite = { workspace = true, features = ["connect"] }
+tokio-tungstenite = { workspace = true, optional = true, features = ["connect"] }
 toml.workspace = true
 unindent.workspace = true
 url.workspace = true

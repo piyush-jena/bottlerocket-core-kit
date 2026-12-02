@@ -9,12 +9,16 @@ build = "build.rs"
 # Don't rebuild crate just because of changes to README.
 exclude = ["README.md"]
 
+[features]
+default = ["exec"]
+exec = ["dep:actix", "dep:actix-web-actors", "dep:bytes", "dep:rand", "actix-web/ws"]
+
 [dependencies]
-actix = { workspace = true, features = ["macros"] }
+actix = { workspace = true, optional = true, features = ["macros"] }
 actix-rt.workspace = true
-actix-web = { workspace = true, features = ["ws"] }
-actix-web-actors.workspace = true
-bytes.workspace = true
+actix-web.workspace = true
+actix-web-actors = { workspace = true, optional = true }
+bytes = { workspace = true, optional = true }
 bottlerocket-image-features.workspace = true
 bottlerocket-release.workspace = true
 datastore.workspace = true
@@ -27,7 +31,7 @@ log.workspace = true
 models.workspace = true
 nix.workspace = true
 num.workspace = true
-rand = { workspace = true, features = ["default"] }
+rand = { workspace = true, optional = true, features = ["default"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 serde_plain.workspace = true

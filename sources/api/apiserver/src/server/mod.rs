@@ -4,10 +4,10 @@
 mod controller;
 mod ephemeral_storage;
 mod error;
+#[cfg(feature = "exec")]
 mod exec;
 
 pub use error::Error;
-use exec::{DATASTORE_DIR, ROTTWEILER_BIN};
 
 use actix_web::{
     body::BoxBody, error::ResponseError, web, App, HttpRequest, HttpResponse, HttpServer, Responder,
@@ -28,7 +28,9 @@ use std::fs::{set_permissions, File, Permissions};
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::ExitStatusExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(feature = "exec")]
+use std::path::PathBuf;
 use std::process::Command;
 use std::str::FromStr;
 use std::sync;
@@ -39,6 +41,8 @@ const BLOODHOUND_BIN: &str = "/usr/bin/bloodhound";
 const BLOODHOUND_K8S_CHECKS: &str = "/usr/libexec/cis-checks/kubernetes";
 const BLOODHOUND_FIPS_CHECKS: &str = "/usr/libexec/fips-checks/bottlerocket";
 const NETDOG_BIN: &str = "/usr/bin/netdog";
+const DATASTORE_DIR: &str = "/.bottlerocket/datastore";
+const ROTTWEILER_BIN: &str = "/usr/bin/rottweiler";
 // =^..^=   =^..^=   =^..^=   =^..^=   =^..^=   =^..^=   =^..^=   =^..^=   =^..^=
 
 // sd_notify helper
@@ -65,28 +69,28 @@ fn notify_unix_socket_ready() -> Result<()> {
 /// This is the primary interface of the module.  It defines the server and application that actix
 /// spawns for requests.  It creates a shared datastore handle that can be used by handler methods
 /// to interface with the controller.
-pub async fn serve<P1, P2, P3>(
+pub async fn serve<P1, P2>(
     socket_path: P1,
     datastore_path: P2,
     threads: usize,
     socket_gid: Option<Gid>,
-    exec_socket_path: P3,
+    #[cfg(feature = "exec")] exec_socket_path: impl Into<PathBuf>,
 ) -> Result<()>
 where
     P1: AsRef<Path>,
     P2: AsRef<Path>,
-    P3: Into<PathBuf>,
 {
     // SharedData gives us a convenient way to make data available to handler methods when it
     // doesn't come from the request itself.  It's easier than the ownership tricks required to
     // pass parameters to the handler methods.
     let shared_data = web::Data::new(SharedData {
         ds: sync::RwLock::new(FilesystemDataStore::new(datastore_path)),
+        #[cfg(feature = "exec")]
         exec_socket_path: exec_socket_path.into(),
     });
 
     let http_server = HttpServer::new(move || {
-        App::new()
+        let app = App::new()
             // This makes the data store available to API methods merely by having a Data
             // parameter.
             .app_data(shared_data.clone())
@@ -162,13 +166,15 @@ where
                     ),
             )
             .service(web::scope("/updates").route("/status", web::get().to(get_update_status)))
-            .service(web::resource("/exec").route(web::get().to(exec::ws_exec)))
             .service(
                 web::scope("/report")
                     .route("", web::get().to(list_reports))
                     .route("/cis", web::get().to(get_cis_report))
                     .route("/fips", web::get().to(get_fips_report)),
-            )
+            );
+        #[cfg(feature = "exec")]
+        let app = app.service(web::resource("/exec").route(web::get().to(exec::ws_exec)));
+        app
     })
     .workers(threads)
     .bind_uds(socket_path.as_ref())
@@ -1011,6 +1017,7 @@ impl ResponseError for error::Error {
             // 423 Locked
             UpdateShareLock { .. } => StatusCode::LOCKED,
             UpdateLockHeld => StatusCode::LOCKED,
+            #[cfg(feature = "exec")]
             LockdownActive => StatusCode::LOCKED,
 
             // 409 Conflict
@@ -1045,8 +1052,11 @@ impl ResponseError for error::Error {
             Shutdown { .. } => StatusCode::INTERNAL_SERVER_ERROR,
             Lockdown { .. } => StatusCode::INTERNAL_SERVER_ERROR,
             LockdownExec { .. } => StatusCode::INTERNAL_SERVER_ERROR,
+            #[cfg(feature = "exec")]
             LockdownStateExec { .. } => StatusCode::INTERNAL_SERVER_ERROR,
+            #[cfg(feature = "exec")]
             LockdownStateUnknown { .. } => StatusCode::INTERNAL_SERVER_ERROR,
+            #[cfg(feature = "exec")]
             LockdownStateImageFeatures { .. } => StatusCode::INTERNAL_SERVER_ERROR,
             Reboot { .. } => StatusCode::INTERNAL_SERVER_ERROR,
             UpdateDispatcher { .. } => StatusCode::INTERNAL_SERVER_ERROR,
@@ -1077,6 +1087,7 @@ struct SetKeyPairSettings {
 /// in the request.
 pub(crate) struct SharedData {
     ds: sync::RwLock<FilesystemDataStore>,
+    #[cfg(feature = "exec")]
     exec_socket_path: PathBuf,
 }
 

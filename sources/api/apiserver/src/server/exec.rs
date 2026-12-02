@@ -24,17 +24,12 @@ use std::sync::mpsc::TrySendError;
 use std::time::{Duration, Instant};
 use tokio::process::Command as AsyncCommand;
 
-use crate::server::error;
+use crate::server::{error, DATASTORE_DIR, ROTTWEILER_BIN};
 
 mod child;
 mod stop;
 use child::ChildHandles;
 use stop::{ok_or_stop, some_or_stop, stop};
-
-/// Path to the Bottlerocket datastore directory
-pub(crate) const DATASTORE_DIR: &str = "/.bottlerocket/datastore";
-/// Absolute path to the rottweiler helper
-pub(crate) const ROTTWEILER_BIN: &str = "/usr/bin/rottweiler";
 
 /// The state of the datastore's fscrypt key, as reported by rottweiler.
 #[derive(PartialEq)]

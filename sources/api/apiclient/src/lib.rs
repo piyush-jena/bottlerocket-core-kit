@@ -1,5 +1,5 @@
 //! The apiclient library provides high-level methods to interact with the Bottlerocket API.  See
-//! the documentation for submodules [`apply`], [`exec`], [`get`], [`network`], [`reboot`], [`report`], [`set`],
+//! the documentation for submodules [`apply`], [`get`], [`network`], [`reboot`], [`report`], [`set`],
 //! and [`update`] for high-level helpers.
 //!
 //! For more control, and to handle APIs without high-level wrappers, there are also 'raw' methods
@@ -21,6 +21,7 @@ use std::{fmt, fmt::Display, path::Path};
 
 pub mod apply;
 pub mod ephemeral_storage;
+#[cfg(feature = "exec")]
 pub mod exec;
 pub mod get;
 pub mod lockdown;
