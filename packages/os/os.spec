@@ -146,14 +146,14 @@ Requires: %{_cross_os}settings-plugins
 Summary: Bottlerocket API server with exec
 RemovePathPostfixes: .exec
 Requires: %{_cross_os}apiserver
-Conflicts: (%{_cross_os}image-feature(uki-image) or %{_cross_os}apiserver-no-exec)
+Conflicts: (%{_cross_os}variant-family(aws-mantle) or %{_cross_os}apiserver-no-exec)
 %description -n %{_cross_os}apiserver-exec
 %{summary}.
 
 %package -n %{_cross_os}apiserver-no-exec
 Summary: Bottlerocket API server without exec
 RemovePathPostfixes: .no-exec
-Requires: (%{_cross_os}image-feature(uki-image) and %{_cross_os}apiserver)
+Requires: (%{_cross_os}variant-family(aws-mantle) and %{_cross_os}apiserver)
 Conflicts: %{_cross_os}apiserver-exec
 %description -n %{_cross_os}apiserver-no-exec
 %{summary}.
@@ -168,7 +168,7 @@ Requires: %{_cross_os}apiclient(binaries)
 Summary: Bottlerocket API client with exec
 Requires: %{_cross_os}apiclient
 Requires: %{_cross_os}apiclient-exec(binaries)
-Conflicts: (%{_cross_os}image-feature(uki-image) or %{_cross_os}apiclient-no-exec)
+Conflicts: (%{_cross_os}variant-family(aws-mantle) or %{_cross_os}apiclient-no-exec)
 %description -n %{_cross_os}apiclient-exec
 %{summary}.
 
@@ -176,7 +176,7 @@ Conflicts: (%{_cross_os}image-feature(uki-image) or %{_cross_os}apiclient-no-exe
 Summary: Bottlerocket API client without exec
 Requires: %{_cross_os}apiclient
 Requires: %{_cross_os}apiclient-no-exec(binaries)
-Requires: %{_cross_os}image-feature(uki-image)
+Requires: %{_cross_os}variant-family(aws-mantle)
 Conflicts: %{_cross_os}apiclient-exec
 %description -n %{_cross_os}apiclient-no-exec
 %{summary}.
